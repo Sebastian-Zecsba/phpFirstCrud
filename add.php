@@ -1,28 +1,43 @@
-<?php 
-    require_once('conectar.php');
-    $d=new Datos();
-    if(isset($_POST['nombre'])){
+<?php
+require_once('conectar.php');
+session_start();
 
-        $mensaje = "";
-        if(filter_var($_POST['nombre']==false)){
-            $mensaje.="El campo nombre esta vacio";
-        }
-        if(filter_var($_POST['precio']==false)){
-            $mensaje.="El campo precio esta vacio";
-        }
+$d = new Datos();
+$errors = [];
 
-        if(!empty($mensaje)){
-            header('Location:add.php?error=1');
-        }else{
-            $sql = "INSERT INTO productos (id, categorias_id, nombre, precio, fecha)
-            VALUES (null, '".$_POST['categoria_id']."', '".$_POST['nombre']."', '".$_POST['precio']."', NOW())";
-            $d->setDatos($sql);
-            header("Location:productos.php");
-        }
-    }else{
-        $categorias = $d->getDatos("SELECT * from categorias;");
+if (isset($_POST['submit'])) {
+    // Validate CSRF token
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        die('Error de CSRF');
     }
 
+    $nombre = trim($_POST['nombre']);
+    $precio = trim($_POST['precio']);
+    $categoria_id = $_POST['categoria_id'];
+
+    if (empty($nombre)) {
+        $errors[] = "El campo nombre está vacío.";
+    }
+    if (empty($precio) || !is_numeric($precio)) {
+        $errors[] = "El campo precio está vacío o no es un número válido.";
+    }
+    if (empty($categoria_id)) {
+        $errors[] = "Debe seleccionar una categoría.";
+    }
+
+    if (empty($errors)) {
+        $sql = "INSERT INTO productos (categorias_id, nombre, precio, fecha) VALUES (?, ?, ?, NOW())";
+        $params = [$categoria_id, $nombre, $precio];
+        $d->setDatos($sql, $params);
+        header("Location: productos.php");
+        exit;
+    }
+}
+
+// Generate CSRF token
+$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+$categorias = $d->getDatos("SELECT * FROM categorias");
 ?>
 
 <!DOCTYPE html>
@@ -35,35 +50,41 @@
 </head>
 <body>
 <div class="container">
-        <div class="card bg-primary mb-3">
-            <h1>PHP PDO - CREATE</h1>
-        </div>
-        <div class="card-body text-primary">
-            <form action="" method="POST" name="form">
-                <div class="mb-3">
-                    <label for="categoria_id">Categoria</label>
-                    <select name="categoria_id" id="categoria_id" class="form-control">
-                        <?php 
-                            foreach($categorias as $categoria){
-                                ?>
-                                    <option value="<?php echo $categoria['id'] ?>"><?php echo $categoria['nombre'] ?></option>
-                                <?php
-                            }
-                        ?>
-                    </select>
-                </div>
-                <div class="mb-3">
-                        <label for="nombre" class="form-label">Nombre</label>
-                        <input type="text" class="form-control" name="nombre" id="nombre" required>
-                </div>
-                <div class="mb-3">
-                        <label for="precio" class="form-label">Precio</label>
-                        <input type="text" class="form-control" name="precio" id="precio" required>
-                </div>
-                <hr>
-                <a href="javascript:void(0)" onclick="document.form.submit()" class="btn btn-primary">Enviar</a>
-            </form>
-        </div>
+    <div class="card bg-primary mb-3 text-white">
+        <h1 class="text-center">Crear Producto</h1>
     </div>
+    <div class="card-body">
+        <?php if (!empty($errors)): ?>
+            <div class="alert alert-danger">
+                <ul>
+                    <?php foreach ($errors as $error): ?>
+                        <li><?php echo $error; ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+        <form action="add.php" method="POST" name="form">
+            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <div class="mb-3">
+                <label for="categoria_id">Categoría</label>
+                <select name="categoria_id" id="categoria_id" class="form-control">
+                    <?php foreach($categorias as $categoria): ?>
+                        <option value="<?php echo htmlspecialchars($categoria['id']); ?>"><?php echo htmlspecialchars($categoria['nombre']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="nombre" class="form-label">Nombre</label>
+                <input type="text" class="form-control" name="nombre" id="nombre" required>
+            </div>
+            <div class="mb-3">
+                <label for="precio" class="form-label">Precio</label>
+                <input type="text" class="form-control" name="precio" id="precio" required>
+            </div>
+            <hr>
+            <input type="submit" name="submit" class="btn btn-primary" value="Enviar">
+        </form>
+    </div>
+</div>
 </body>
 </html>

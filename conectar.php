@@ -1,51 +1,60 @@
-<?php 
+<?php
+require_once('error_handler.php');
 
-    abstract class Conectar{
-        private $con;
+abstract class Conectar {
+    private $con;
 
-        public function conectar(){
-                try {
-                    $this->con = new PDO("mysql:dbname=testphp;host=localhost", "root", "root");
-                } catch (PDOException $e) {
-                    die("error".$e);
-                }
-
-                return $this->con;
+    public function conectar() {
+        require_once('config.php');
+        try {
+            $this->con = new PDO("mysql:dbname=".DB_NAME.";host=".DB_HOST, DB_USER, DB_PASS);
+            $this->con->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        } catch (PDOException $e) {
+            customErrorHandler($e);
         }
+        return $this->con;
+    }
 
-        public function setNames(){
-            return $this->con->query("SET NAMES 'utf8'");
+    public function setNames() {
+        return $this->con->query("SET NAMES 'utf8'");
+    }
+}
+
+class Datos extends Conectar {
+    private $bd;
+
+    public function __construct() {
+        $this->bd = self::conectar();
+        self::setNames();
+    }
+
+    public function getDatos($sql, $params = []) {
+        try {
+            $stmt = $this->bd->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            customErrorHandler($e);
         }
     }
 
-    class Datos extends Conectar {
-        private $bd;
-
-        public function __construct()
-        {
-            $this->bd = self::conectar();
-            self::setNames();
-        }
-
-
-        public function getDatos($sql){
-            $datos = $this->bd->prepare($sql);
-            $datos->execute();
-            return $datos->fetchAll();
-            $this->bd=null;
-        }
-
-        public function getDato($sql){
-            $datos = $this->bd->prepare($sql);
-            $datos->execute();
-            return $datos->fetch();
-            $this->bd=null;
-        }
-
-        public function setDatos($sql){
-            $datos = $this->bd->prepare($sql);
-            $datos->execute();
+    public function getDato($sql, $params = []) {
+        try {
+            $stmt = $this->bd->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            customErrorHandler($e);
         }
     }
 
-?>
+    public function setDatos($sql, $params = []) {
+        try {
+            $stmt = $this->bd->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->rowCount();
+        } catch (PDOException $e) {
+            customErrorHandler($e);
+        }
+    }
+}
